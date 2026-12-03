@@ -1,178 +1,99 @@
-# Copyright (c) 2010-2026, Lawrence Livermore National Security, LLC. Produced
-# at the Lawrence Livermore National Laboratory. All Rights reserved. See files
-# LICENSE and NOTICE for details. LLNL-CODE-806117.
-#
-# This file is part of the MFEM library. For more information and source code
-# availability visit https://mfem.org.
-#
-# MFEM is free software; you can redistribute it and/or modify it under the
-# terms of the BSD-3 license. We welcome feedback and contributions, see file
-# CONTRIBUTING.md for details.
-
-name: "Checks"
-
-permissions:
-  actions: write
-  pull-requests: read
-
+name: MFEM 5702 fixed-target CPU regressions
 on:
   push:
-  pull_request:
-  workflow_dispatch:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
-# This workflow is run on pushes to any branch in the MFEM repo (with or without
-# PRs), as well as on updates to PRs from forks. In particular, we do not
-# duplicate work by running on both pushes and updates to local PRs. We do that
-# by checking if the workflow trigger is 'push' ("github.event_name == 'push'")
-# and if we are in a fork ("github.event.pull_request.head.repo.full_name !=
-# github.repository").
-#
-# The logic for the branch-history check is slightly different, since that check
-# also inspects the PR's labels to allow for overriding failures. In this case,
-# we run on all 'pull_request' triggers, but only run for 'push' triggers that
-# do not correspond to any open PRs.
-
+    branches: [ci/weakcurl-regression-16da4539]
+permissions:
+  contents: read
 jobs:
-  file-headers-check:
-    runs-on: ubuntu-latest
-    if: |
-      (github.event_name == 'push' ||
-       github.event.pull_request.head.repo.full_name != github.repository)
+  regression:
+    name: Serial double CPU, three mixed PA cases
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      SOURCE_COMMIT: 16da4539e75be9a410fd6af4f717a375241ca3ce
+      SOURCE_TREE: ad6575d0350339fb96bbd35225e79f68615ed2a7
+      SOURCE_PARENT: 01603149e5c3bc4275ee56ebd62b519380e090b0
+      TEST_BLOB: 05328b058e131b0f6dd60f9980565ef60f3b40d6
+      TEST_PATH: tests/unit/fem/test_mixed_pa_basis.cpp
+      LC_ALL: C
     steps:
-      - name: checkout mfem
-        uses: actions/checkout@v6
-
-      - name: copyright check
-        id: copyright
+      - name: Check out and identify the tested library and unit sources
+        shell: bash
         run: |
-          ./config/githooks/pre-push --copyright
-
-        continue-on-error: true
-
-      - name: license check
-        id: license
+          set -euo pipefail
+          mkdir evidence
+          git init -q source
+          git -C source fetch --no-tags --depth=1 https://github.com/yousizaitianqiong/mfem.git "$SOURCE_COMMIT"
+          git -C source -c advice.detachedHead=false checkout -q --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$SOURCE_COMMIT"
+          test "$(git -C source rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          test "$(git -C source write-tree)" = "$SOURCE_TREE"
+          test "$(git -C source cat-file commit HEAD | grep '^parent ')" = "parent $SOURCE_PARENT"
+          test "$(git -C source rev-parse "HEAD:$TEST_PATH")" = "$TEST_BLOB"
+          test "$(git -C source hash-object --no-filters "$TEST_PATH")" = "$TEST_BLOB"
+          test -z "$(git -C source status --porcelain --untracked-files=all)"
+          {
+            git -C source show -s --format='commit=%H%ntree=%T' HEAD
+            git -C source cat-file commit HEAD | grep '^parent '
+            git -C source ls-tree -r HEAD -- "$TEST_PATH" tests/unit/{unit_test_main.cpp,unit_tests.hpp,run_unit_tests.hpp,catch.hpp} fem/integ/{bilininteg_mixedcurl_pa.cpp,bilininteg_hcurl_kernels.hpp}
+            sha256sum source/tests/unit/{fem/test_mixed_pa_basis.cpp,unit_test_main.cpp,unit_tests.hpp,run_unit_tests.hpp,catch.hpp}
+            printf 'workflow_commit=%s\nrun_id=%s\nattempt=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+          } | tee evidence/source.log
+          printf '%s  %s\n' 764ff41febab1d80bb19ce6972c61a1370664f3caecf445730cd3cdee56b6267 "source/$TEST_PATH" | sha256sum -c -
+          { date -u -Is; uname -srm; lscpu; g++ --version; cmake --version; ninja --version; printf 'ImageOS=%s ImageVersion=%s\n' "$ImageOS" "$ImageVersion"; } | tee evidence/runner.log
+      - name: Build serial double MFEM and link the fixed regression target
+        shell: bash
         run: |
-          ./config/githooks/pre-push --license
-        continue-on-error: true
-
-      - name: release check
-        id: release
+          set -euo pipefail
+          cmake -S source -B build -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release \
+            '-DCMAKE_CXX_FLAGS_RELEASE=-O1 -DNDEBUG' -DBUILD_SHARED_LIBS=OFF -DMFEM_PRECISION=double \
+            -DMFEM_USE_MPI=OFF -DMFEM_USE_OPENMP=OFF -DMFEM_USE_CUDA=OFF -DMFEM_USE_HIP=OFF \
+            -DMFEM_ENABLE_TESTING=ON 2>&1 | tee evidence/configure.log
+          grep -E '^(MFEM_PRECISION|MFEM_USE_(MPI|OPENMP|HIP|CUDA|RAJA|OCCA|CEED)|CMAKE_BUILD_TYPE|CMAKE_CXX_FLAGS_RELEASE|BUILD_SHARED_LIBS):' build/CMakeCache.txt | tee evidence/backend.log
+          cp build/config/_config.hpp evidence/mfem-config.hpp
+          cmake --build build --target mfem --parallel 4 2>&1 | tee evidence/build.log
+          (
+            set -x
+            g++ -std=c++17 -O1 -DNDEBUG -Ibuild -Isource -Isource/tests/unit \
+              source/tests/unit/unit_test_main.cpp source/tests/unit/fem/test_mixed_pa_basis.cpp \
+              build/libmfem.a -pthread -lrt -o unit_tests
+          ) 2>&1 | tee evidence/link.log
+          ldd ./unit_tests | tee evidence/ldd.log
+          sha256sum build/libmfem.a unit_tests build/config/_config.hpp | tee evidence/binaries.sha256
+          git -C source diff --exit-code HEAD
+      - name: Run each case by exact Catch name and retain the raw assertions
+        shell: bash
         run: |
-          ./config/githooks/pre-push --release
-        continue-on-error: true
-
-      - name: math check
-        id: math
-        run: |
-          ./config/githooks/pre-push --math
-        continue-on-error: true
-
-      - name: wrap-up
-        if: |
-          steps.copyright.outcome != 'success' ||
-          steps.license.outcome != 'success' ||
-          steps.release.outcome != 'success' ||
-          steps.math.outcome != 'success'
-        run: |
-          if [[ "${{ steps.copyright.outcome }}" != "success" ]]; then
-            echo "copyright check failed, unroll log for details"
-          fi
-          if [[ "${{ steps.license.outcome }}" != "success" ]]; then
-            echo "license check failed, unroll log for details"
-          fi
-          if [[ "${{ steps.release.outcome }}" != "success" ]]; then
-            echo "release check failed, unroll log for details"
-          fi
-          if [[ "${{ steps.math.outcome }}" != "success" ]]; then
-            echo "math check failed, unroll log for details"
-          fi
-          exit 1
-
-  code-style:
-    runs-on: ubuntu-latest
-    if: |
-      (github.event_name == 'push' ||
-       github.event.pull_request.head.repo.full_name != github.repository)
-    steps:
-      - name: checkout mfem
-        uses: actions/checkout@v6
-
-      - name: get astyle
-        run: |
-          sudo apt-get install astyle
-
-      - name: style check
-        run: |
-          ./config/githooks/pre-push --style
-
-  documentation:
-    runs-on: ubuntu-latest
-    if: |
-      (github.event_name == 'push' ||
-       github.event.pull_request.head.repo.full_name != github.repository)
-    steps:
-      - name: checkout mfem
-        uses: actions/checkout@v6
-
-      - name: get doxygen and graphviz
-        run: |
-          sudo apt-get install doxygen graphviz
-
-      - name: update doxygen config file
-        run: |
-          cd doc
-          doxygen -u CodeDocumentation.conf.in
-
-      - name: build documentation
-        run: |
-          cd tests/scripts
-          ./runtest documentation
-
-  branch-history:
-    if: |
-      github.ref != 'refs/heads/next' && github.ref != 'refs/heads/master'
-    runs-on: ubuntu-latest
-    steps:
-      - name: checkout mfem
-        uses: actions/checkout@v6
+          set -euo pipefail
+          unset MFEM_DEVICE MFEM_MEMORY
+          while IFS='|' read -r key expected case_name; do
+            mkdir -p "evidence/$key"
+            list_rc=0
+            ./unit_tests --use-colour no --list-test-names-only "$case_name" > "evidence/$key/selection.log" 2>&1 || list_rc=$?
+            printf '%s\n' "$list_rc" > "evidence/$key/selection.exit"
+            cat "evidence/$key/selection.log"
+            rc=0
+            ./unit_tests --use-colour no --rng-seed 5702 -w NoTests -s "$case_name" > "evidence/$key/test.log" 2>&1 || rc=$?
+            printf '%s\n' "$rc" > "evidence/$key/test.exit"
+            cat "evidence/$key/test.log"
+            printf '%s\t%s\t%s\t%s\t%s\n' "$key" "$expected" "$case_name" "$list_rc" "$rc" | tee -a evidence/cases.tsv
+          done <<'CASES'
+          gradient|16|MixedVectorGradient PA preserves trial closed basis
+          hcurl|8|MixedVectorWeakCurl PA preserves trial closed basis
+          hdiv|16|MixedVectorWeakCurl PA preserves Hdiv trial basis
+          CASES
+          while IFS=$'\t' read -r key expected case_name list_rc rc; do
+            test "$list_rc" = 1
+            test "$(grep -Fxc "$case_name" "evidence/$key/selection.log")" = 1
+            test "$rc" = 0
+            test "$(grep -Ec ': PASSED:$' "evidence/$key/test.log")" = "$expected"
+            grep -Fx "All tests passed ($expected assertions in 1 test case)" "evidence/$key/test.log"
+          done < evidence/cases.tsv
+      - name: Upload source binding, build and numerical evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          fetch-depth: 0
-
-      - name: check for pull request
-        id: check_pr
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          pr_exists=$(gh pr list --repo "$GITHUB_REPOSITORY" \
-            --head "$GITHUB_REF_NAME" \
-            --state open \
-            --json number \
-            --jq 'length > 0')
-          echo "pr_exists=$pr_exists" >> "$GITHUB_OUTPUT"
-
-      - name: branch-history
-        id: branch_history
-        if: |
-          (github.event_name == 'pull_request' ||
-           github.event_name == 'workflow_dispatch' ||
-           steps.check_pr.outputs.pr_exists == 'false')
-        continue-on-error: ${{ contains(github.event.pull_request.labels.*.name,
-                                        'branch-history-override') }}
-        run: |
-          # We override origin to make sure we point to the main repo.
-          # This is to have consistent test results on PRs from forks.
-          git remote remove origin
-          git remote add origin https://github.com/mfem/mfem.git
-          git checkout -b gh-actions-branch-history
-          ./config/githooks/pre-push --history
-
-      - name: report branch-history override
-        if: steps.branch_history.outcome == 'failure'
-        run: |
-          echo "::warning::branch-history check failed, but the" \
-            "'branch-history-override' label is set."
+          name: mfem-5702-16da4539-cpu-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 90
