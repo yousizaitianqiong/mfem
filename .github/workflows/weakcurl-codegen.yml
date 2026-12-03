@@ -1,0 +1,116 @@
+name: Inspect WeakCurl CUDA code generation
+
+"on":
+  push:
+    branches: [ci/weakcurl-codegen-01603149]
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out upstream master
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mfem/mfem
+          ref: dfa8f4edb44553e1bbfab196b559d64292c1dac6
+          path: master
+          persist-credentials: false
+      - name: Check out the reviewed PR head
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mfem/mfem
+          ref: 01603149e5c3bc4275ee56ebd62b519380e090b0
+          path: reviewed
+          persist-credentials: false
+      - name: Install the pinned NVIDIA compiler and headers
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/cuda-12.8.1"
+          cache="$RUNNER_TEMP/cuda-archives"
+          mkdir -p "$sdk" "$cache"
+          fetch_checked() {
+            local digest=$1 url=$2 file=$3
+            curl --fail --silent --show-error -L --retry 2 "$url" -o "$file"
+            printf '%s  %s\n' "$digest" "$file" | sha256sum --check --status
+          }
+          while read -r digest url; do
+            file="$cache/${url##*/}"
+            fetch_checked "$digest" "$url" "$file"
+            tar -xJf "$file" --strip-components=1 -C "$sdk"
+          done <<'PACKAGES'
+          9961b3484b6b71314063709a4f9529654f96782ad39e72bf1e00f070db8210d3 https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvcc/linux-x86_64/cuda_nvcc-linux-x86_64-12.8.93-archive.tar.xz
+          8d566b5fe745c46842dc16945cf36686227536decd2302c372be86da37faca68 https://developer.download.nvidia.com/compute/cuda/redist/cuda_cudart/linux-x86_64/cuda_cudart-linux-x86_64-12.8.90-archive.tar.xz
+          0740e9e01e4f15e17c5ab8d68bba4f8ec0eb6b84edccba4ac45112d2d2174e4b https://developer.download.nvidia.com/compute/cuda/redist/cuda_cccl/linux-x86_64/cuda_cccl-linux-x86_64-12.8.90-archive.tar.xz
+          dbf41355a0f7a8aa491c1839a6c6ff8df02cdb6c6eefd66360543616c1b4980f https://developer.download.nvidia.com/compute/cuda/redist/cuda_cuobjdump/linux-x86_64/cuda_cuobjdump-linux-x86_64-12.8.90-archive.tar.xz
+          8ac63f4079c47707ec958af3a97ceeb18194e16827a2766058f5872f6c3412ae https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvdisasm/linux-x86_64/cuda_nvdisasm-linux-x86_64-12.8.90-archive.tar.xz
+          PACKAGES
+          while read -r digest url; do
+            file="$cache/${url##*/}"
+            fetch_checked "$digest" "$url" "$file"
+            unzip -p "$file" 'pkg-*.tar.zst' | tar --zstd -xf - -C "$sdk/include" --strip-components=3 --wildcards 'targets/x86_64-linux/include/*.h'
+          done <<'HEADERS'
+          bd10eca0ca52067165cf9f79fc412165a8c6a5e4d9e0f2f4112456bcca010fc9 https://conda.anaconda.org/nvidia/label/cuda-12.8.1/linux-64/libcublas-dev-12.8.4.1-0.conda
+          67b7bb7e0bb43e412161aa9a83f506a8935be198612fda2120bb1fb416ec9029 https://conda.anaconda.org/nvidia/label/cuda-12.8.1/linux-64/libcusparse-dev-12.5.8.93-0.conda
+          HEADERS
+          for header in cuda_runtime.h cusparse.h cublas_v2.h; do test -s "$sdk/include/$header"; done
+          "$sdk/bin/nvcc" --version
+          printf '%s\n' "$sdk/bin" >> "$GITHUB_PATH"
+          printf 'CUDA_HOME=%s\n' "$sdk" >> "$GITHUB_ENV"
+      - name: Compile both production translation units for SM 80
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$GITHUB_WORKSPACE"
+          unit=fem/integ/bilininteg_mixedcurl_pa
+          while read -r branch revision tree; do
+            out="$work/evidence/$branch"
+            temps="$RUNNER_TEMP/intermediates-$branch"
+            mkdir -p "$out" "$temps"
+            (
+              cd "$work/$branch"
+              test "$(git rev-parse HEAD)" = "$revision"
+              test "$(git rev-parse 'HEAD^{tree}')" = "$tree"
+              git show -s --format='%H %T %P' HEAD > "$out/source.txt"
+              git ls-tree HEAD -- "$unit.cpp" fem/integ/bilininteg_hcurl_kernels.hpp >> "$out/source.txt"
+              nvcc --version > "$out/toolchain.txt"
+              g++ --version >> "$out/toolchain.txt"
+              make config MFEM_USE_MPI=NO MFEM_USE_CUDA=YES MFEM_PRECISION=double CUDA_ARCH=sm_80 CUDA_DIR="$CUDA_HOME" 2>&1 | tee "$out/configure.log"
+              grep -Eq '^#define MFEM_USE_CUDA( |$)' config/_config.hpp
+              grep -Eq '^#define MFEM_USE_DOUBLE( |$)' config/_config.hpp
+              export NVCC_APPEND_FLAGS="--generate-line-info --keep --keep-dir=$temps"
+              make -j1 "$unit.o" 2>&1 | tee "$out/build.log"
+              test -s "$unit.o"
+              shopt -s nullglob
+              ptx=("$temps"/*.ptx)
+              cubin=("$temps"/*.cubin)
+              test "${#ptx[@]}" -eq 1
+              test "${#cubin[@]}" -eq 1
+              cp "${ptx[0]}" "$out/translation-unit.ptx"
+              cp "${cubin[0]}" "$out/translation-unit.cubin"
+              cuobjdump --dump-resource-usage "$unit.o" > "$out/resources.txt"
+              cuobjdump --dump-sass "$unit.o" > "$out/kernels.sass"
+              nvdisasm --print-line-info "$out/translation-unit.cubin" > "$out/lines.sass"
+              for f in translation-unit.ptx resources.txt kernels.sass; do
+                grep -Fq 'SmemPAHcurlL2ApplyTranspose3D' "$out/$f"
+              done
+              cd "$out"
+              sha256sum source.txt toolchain.txt configure.log build.log translation-unit.ptx translation-unit.cubin resources.txt kernels.sass lines.sass > SHA256SUMS
+              sha256sum --check --strict --quiet SHA256SUMS
+            )
+          done <<'REVISIONS'
+          master dfa8f4edb44553e1bbfab196b559d64292c1dac6 2014d1ba895b288e44208b4200587aefdee5e85f
+          reviewed 01603149e5c3bc4275ee56ebd62b519380e090b0 9f8e9fcc9143008377c97ab4c5c9daa04eb62ac5
+          REVISIONS
+      - name: Save compiled code and build records
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: weakcurl-sm80-codegen
+          path: evidence/
+          retention-days: 14
+          if-no-files-found: error
