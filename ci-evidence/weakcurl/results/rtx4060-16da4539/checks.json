@@ -1,0 +1,195 @@
+{
+  "workload": {
+    "action": "3D H(curl) weak curl, matched bases",
+    "D1D": 4,
+    "Q1D": 5,
+    "coefficient": 1,
+    "timed_elements": 1728,
+    "element_dofs": 144,
+    "number_type": "FP64",
+    "element_ordering": "lexicographic",
+    "global_input_seed": 5702
+  },
+  "kernel_build": {
+    "run": "https://github.com/yousizaitianqiong/mfem/actions/runs/47119062862/job/144297869405",
+    "artifact_id": 15724664491,
+    "archive_sha256": "60d0c2b23dd9506240e54d61a9a6154d0663b3bf4a828e194d631c4c3107eeea",
+    "compiler": "nvcc 12.8.93 -O3 -arch=sm_80",
+    "sources": {
+      "master": {
+        "commit": "dfa8f4edb44553e1bbfab196b559d64292c1dac6",
+        "tree": "2014d1ba895b288e44208b4200587aefdee5e85f",
+        "cubin_sha256": "ab654795cc97cd313e11bf8e6b87af950a52929c2e93f4996b4b5edfe4517317",
+        "kernel": "_ZN4mfem10CuKernel3DIZNS_8internal29SmemPAHcurlL2ApplyTranspose3DILi4ELi5EEEviiiiRKNS_5ArrayIdEES6_S6_RKNS_6VectorES9_RS7_EUliE_EEviT_"
+      },
+      "candidate": {
+        "commit": "16da4539e75be9a410fd6af4f717a375241ca3ce",
+        "tree": "ad6575d0350339fb96bbd35225e79f68615ed2a7",
+        "cubin_sha256": "6a342a54875cf0bd8a04bb516aabe3299eac2c26c910a79594e7e5c4f9b76a6a",
+        "kernel": "_ZN4mfem10CuKernel3DIZNS_8internal29SmemPAHcurlL2ApplyTranspose3DILi4ELi5ELb0EEEviiiiRKNS_5ArrayIdEES6_S6_S6_S6_RKNS_6VectorES9_RS7_EUliE_EEviT_"
+      }
+    }
+  },
+  "device": {
+    "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "compute_capability": [
+      8,
+      9
+    ],
+    "windows_driver": "566.26",
+    "driver_model": "WDDM",
+    "grid": [
+      1728,
+      1,
+      1
+    ],
+    "block": [
+      5,
+      5,
+      5
+    ]
+  },
+  "inputs": {
+    "fixture_manifest_sha256": "5003f1a38368cef206e1499557bbb8e16966b7e58d955fe0558243e702b02898",
+    "full_assembly_cpu_library_commit": "5e5eecef43d3c3c9148ee834e6c63052b7f524a0",
+    "input_vector_sha256": {
+      "2": "63c51a132f8410824fd0c76a085cdb93cd5891b21cfaa4bf6ff7b4ac667b36f5",
+      "12": "7b196e3a916c28db01a5bdb54c3faeb816d6942f6485475ff7e5abd1a0180300"
+    },
+    "full_assembly_reference_sha256": {
+      "2": "af46c9ea607998e13d1b4f48d6827d21a89df06011c0b60c39f43f79a9c6f1ed",
+      "12": "526ff0ab1a4ec626c08093e33f2ccda91a572a9e78b05cf084df9dd692b28af7"
+    }
+  },
+  "checks": {
+    "description": "Maximum absolute error is measured after dividing accumulated output by its launch count. Every component was finite. Both revisions and both sessions produced the listed output digest at each mesh and launch count. Batches per side are per session.",
+    "by_mesh_axis_then_launch_count": {
+      "2": {
+        "1": {
+          "batches_each": 1,
+          "entries": 1152,
+          "max_abs": 2.220446049250313e-16,
+          "full_matrix_max_abs": 2.220446049250313e-16,
+          "cpu_pa_max_abs": 8.326672684688674e-17,
+          "output_sha256": "c5519c568f2b60f2dee0b4c11fd222e4be4c6823f011f1d23e9d2622840a762c"
+        },
+        "5": {
+          "batches_each": 1,
+          "entries": 1152,
+          "max_abs": 1.6653345369377348e-16,
+          "full_matrix_max_abs": 1.6653345369377348e-16,
+          "cpu_pa_max_abs": 1.249000902703301e-16,
+          "output_sha256": "d9fa5c92031419c589a2f190aa840a434087b6abd412e189e91098dbc5658080"
+        }
+      },
+      "12": {
+        "1": {
+          "batches_each": 1,
+          "entries": 248832,
+          "max_abs": 3.885780586188048e-16,
+          "full_matrix_max_abs": 3.3306690738754696e-16,
+          "cpu_pa_max_abs": 2.220446049250313e-16,
+          "output_sha256": "7939fb0eca94394ae4b9dab6c7fff3abc24d266ed91f07f3af860f66856341e8"
+        },
+        "5": {
+          "batches_each": 1,
+          "entries": 248832,
+          "max_abs": 3.885780586188048e-16,
+          "full_matrix_max_abs": 3.885780586188048e-16,
+          "cpu_pa_max_abs": 2.220446049250313e-16,
+          "output_sha256": "8c6f848f0c7d8bed585dd429b48aab107f77562976ef46ae65d92f75d8552010"
+        },
+        "12": {
+          "batches_each": 12,
+          "entries": 248832,
+          "max_abs": 5.551115123125783e-16,
+          "full_matrix_max_abs": 5.551115123125783e-16,
+          "cpu_pa_max_abs": 4.996003610813204e-16,
+          "output_sha256": "2f0c7d1855b2246b0832969ddd01bffb76bc2a9643d10619ee7e86d838f6935c"
+        }
+      }
+    }
+  },
+  "timing": {
+    "runs": 2,
+    "warmup_launches_per_side": 8,
+    "pairs_per_run": 12,
+    "order": "alternate master/PR and PR/master",
+    "launches_per_batch": 12,
+    "clock": "CUDA events on the same stream as the kernels",
+    "ms_per_launch": "event_ms / launches_per_batch",
+    "paired_ratio": "pr_event_ms / master_event_ms within a pair",
+    "statistics_by_run": {
+      "1": {
+        "all": {
+          "pairs": 12,
+          "master": 7.2319494883219395,
+          "pr": 7.24723211924235,
+          "paired": 1.003127956313835,
+          "p25": 0.9991914591614115,
+          "p75": 1.005451030599473,
+          "min": 0.9964311563167568,
+          "max": 1.0180889478135708,
+          "ratio_of_medians": 1.0021132104068327
+        },
+        "AB": {
+          "pairs": 6,
+          "master": 7.208618799845378,
+          "pr": 7.244586626688639,
+          "paired": 1.0040389339255473,
+          "p25": 1.0025345941533605,
+          "p75": 1.0057859297338603,
+          "min": 0.9986004202419612,
+          "max": 1.0180889478135708,
+          "ratio_of_medians": 1.0049895587271216
+        },
+        "BA": {
+          "pairs": 6,
+          "master": 7.236352284749349,
+          "pr": 7.2502187093098955,
+          "paired": 1.0010468394142937,
+          "p25": 0.9978134347772879,
+          "p75": 1.0045759525214804,
+          "min": 0.9964311563167568,
+          "max": 1.0073317050818509,
+          "ratio_of_medians": 1.0019162174552738
+        }
+      },
+      "2": {
+        "all": {
+          "pairs": 12,
+          "master": 7.206016222635904,
+          "pr": 7.22107728322347,
+          "paired": 0.9989747854806564,
+          "p25": 0.9889126418907911,
+          "p75": 1.0095282293965422,
+          "min": 0.9511461900033008,
+          "max": 1.0720780517483353,
+          "ratio_of_medians": 1.0020900675383237
+        },
+        "AB": {
+          "pairs": 6,
+          "master": 7.216853459676107,
+          "pr": 7.233920097351074,
+          "paired": 0.9989747854806564,
+          "p25": 0.9942695548406766,
+          "p75": 1.002350348936921,
+          "min": 0.9511461900033008,
+          "max": 1.0720780517483353,
+          "ratio_of_medians": 1.0023648308463413
+        },
+        "BA": {
+          "pairs": 6,
+          "master": 7.202688217163086,
+          "pr": 7.220309257507324,
+          "paired": 0.99857871402462,
+          "p25": 0.9842614756572068,
+          "p75": 1.0167462821063136,
+          "min": 0.976128699761206,
+          "max": 1.0316750608753658,
+          "ratio_of_medians": 1.002446453298124
+        }
+      }
+    }
+  }
+}
