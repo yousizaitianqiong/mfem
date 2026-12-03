@@ -1,0 +1,148 @@
+name: Verify the WeakCurl comparison driver
+
+on:
+  push:
+    branches: [ci/weakcurl-benchmark-16da4539]
+    paths:
+      - .github/workflows/weakcurl-benchmark.yml
+      - ci-evidence/weakcurl/**
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    name: Pinned CPU comparison-driver smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      LC_ALL: C
+      MASTER_SHA: dfa8f4edb44553e1bbfab196b559d64292c1dac6
+      MASTER_TREE: 2014d1ba895b288e44208b4200587aefdee5e85f
+      PR_SHA: 16da4539e75be9a410fd6af4f717a375241ca3ce
+      PR_TREE: ad6575d0350339fb96bbd35225e79f68615ed2a7
+    steps:
+      - name: Check out the driver package
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: driver
+          persist-credentials: false
+      - name: Check out master
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mfem/mfem
+          ref: dfa8f4edb44553e1bbfab196b559d64292c1dac6
+          path: master-src
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check out PR #5702
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: yousizaitianqiong/mfem
+          ref: 16da4539e75be9a410fd6af4f717a375241ca3ce
+          path: pr-src
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify inputs and build both FP64 libraries and drivers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          probe="$PWD/driver/ci-evidence/weakcurl"
+          test "$(git -C driver rev-parse HEAD)" = "$GITHUB_SHA"
+          (cd "$probe" && sha256sum --strict -c SHA256SUMS) | tee evidence/driver-inputs.log
+          {
+            printf 'workflow_commit=%s\nrun_id=%s\nattempt=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+            g++ --version
+            cmake --version
+            ninja --version
+            python3 --version
+          } > evidence/toolchain.log
+          build_arm() {
+            local arm=$1 sha=$2 tree=$3
+            local src="$PWD/$arm-src" lib="$PWD/$arm-lib" driver="$PWD/$arm-probe"
+            local result="$PWD/evidence/$arm"
+            mkdir "$result"
+            test "$(git -C "$src" rev-parse HEAD)" = "$sha"
+            test "$(git -C "$src" rev-parse 'HEAD^{tree}')" = "$tree"
+            test -z "$(git -C "$src" status --porcelain)"
+            git -C "$src" show -s --format='%H %T %P' HEAD > "$result/source.log"
+            cmake -S "$src" -B "$lib" -G Ninja \
+              -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release \
+              '-DCMAKE_CXX_FLAGS_RELEASE=-O1 -DNDEBUG' -DBUILD_SHARED_LIBS=OFF \
+              -DMFEM_PRECISION=double -DMFEM_USE_MPI=OFF -DMFEM_USE_OPENMP=OFF \
+              -DMFEM_USE_CUDA=OFF -DMFEM_USE_HIP=OFF -DMFEM_ENABLE_TESTING=OFF \
+              2>&1 | tee "$result/configure.log"
+            cmake --build "$lib" --target mfem --parallel 4 2>&1 | tee "$result/build.log"
+            cmake -S "$probe" -B "$driver" -G Ninja \
+              -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release -DMFEM_DIR="$lib" \
+              2>&1 | tee "$result/driver-configure.log"
+            cmake --build "$driver" --target weakcurl --parallel 4 --verbose \
+              2>&1 | tee "$result/link.log"
+            grep -F "$lib/libmfem.a" "$result/link.log"
+            ldd "$driver/weakcurl" > "$result/ldd.log"
+            sha256sum "$lib/libmfem.a" "$driver/weakcurl" "$lib/config/_config.hpp" > "$result/binaries.sha256"
+          }
+          build_arm master "$MASTER_SHA" "$MASTER_TREE"
+          build_arm pr "$PR_SHA" "$PR_TREE"
+      - name: Run mixed numerical checks and matched pairing on CPU
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset MFEM_DEVICE MFEM_MEMORY
+          for arm in master pr; do
+            rc=0
+            "$PWD/$arm-probe/weakcurl" check cpu mixed 4 5 > "evidence/$arm/mixed.log" 2>&1 || rc=$?
+            printf '%s\n' "$rc" > "evidence/$arm/mixed.exit"
+          done
+          if ! python3 driver/ci-evidence/weakcurl/paired.py \
+            master-probe/weakcurl pr-probe/weakcurl cpu 4 5 3 3 5 3 \
+            --pins "$MASTER_SHA" "$PR_SHA" > evidence/paired.jsonl 2> evidence/paired.stderr; then
+            cat evidence/paired.stderr
+            exit 1
+          fi
+          cat evidence/master/mixed.log evidence/pr/mixed.log
+          python3 - <<'PY'
+          import json
+          import math
+          import shlex
+          from pathlib import Path
+
+          root = Path('evidence')
+          def tags(text, name):
+              return [dict(t.split('=', 1) for t in shlex.split(line)[1:])
+                      for line in text.splitlines() if line.startswith(name + ' ')]
+
+          summary = {'mixed': {}, 'matched_cpu_processes': [], 'gpu_samples': 0}
+          for arm, rc, status in [('master', 2, 'FAIL'), ('pr', 0, 'PASS')]:
+              observed = int((root / arm / 'mixed.exit').read_text())
+              case, = tags((root / arm / 'mixed.log').read_text(), 'FA_CHECK')
+              error = float(case['max_abs'])
+              assert observed == rc and case['status'] == status and case['nonfinite'] == '0'
+              assert math.isfinite(error) and (error > 1e-11 if rc else error <= 1e-11)
+              summary['mixed'][arm] = {'exit': observed, 'max_abs': error, 'status': status}
+          *runs, footer = map(json.loads, (root / 'paired.jsonl').read_text().splitlines())
+          assert footer == {'kind': 'cpu_smoke', 'completed_blocks': 2}
+          assert [(r['block'], r['arm']) for r in runs] == [(1, 'master'), (1, 'other'), (2, 'other'), (2, 'master')]
+          for item in runs:
+              text = item['stdout']
+              case, = tags(text, 'CASE')
+              fa, = tags(text, 'FA_CHECK')
+              repeat, = tags(text, 'REPEAT_CHECK')
+              assert case['kind'] == 'cpu_smoke' and case['backend'] == 'cpu' and not tags(text, 'GPU')
+              assert item['exit'] == 0 and fa['status'] == repeat['status'] == 'PASS'
+              assert [t['index'] for t in tags(text, 'SAMPLE')] == ['0', '1', '2']
+              summary['matched_cpu_processes'].append({'block': item['block'], 'arm': item['arm'],
+                  'fa_max_abs': float(fa['max_abs']), 'repeat_max_abs': float(repeat['max_abs']), 'samples': 3})
+          out = json.dumps(summary, indent=2)
+          (root / 'summary.json').write_text(out + '\n')
+          print(out)
+          PY
+      - name: Upload the driver smoke-test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mfem-5702-weakcurl-cpu-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 90
