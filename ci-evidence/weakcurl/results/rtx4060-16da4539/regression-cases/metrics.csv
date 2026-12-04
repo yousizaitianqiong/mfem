@@ -1,0 +1,9 @@
+case,trial_closed,test_closed,input,master_Linf,master_pass,master_bad_of_144,PR_Linf,PR_pass,PR_bad_of_144,PR_specialization
+GL-GL-y,GL,GL,"(y,0,0)",7.7954136201707769e-17,True,0,7.7954136201707769e-17,True,0,pr-same
+GL-GL-one,GL,GL,"(1,0,0)",2.6487059073820873e-16,True,0,2.6487059073820873e-16,True,0,pr-same
+GL-CU-y,GL,CU,"(y,0,0)",0.0096086471203089552,False,64,8.6736173798840355e-17,True,0,pr-mixed
+GL-CU-one,GL,CU,"(1,0,0)",1.3460369971407538e-16,True,0,1.2576745200831851e-16,True,0,pr-mixed
+CU-GL-y,CU,GL,"(y,0,0)",0.0098242286844163335,False,64,8.3266726846886741e-17,True,0,pr-mixed
+CU-GL-one,CU,GL,"(1,0,0)",2.8926513961913258e-16,True,0,2.4763177619568921e-16,True,0,pr-mixed
+CU-CU-y,CU,CU,"(y,0,0)",1.3877787807814457e-16,True,0,1.3877787807814457e-16,True,0,pr-same
+CU-CU-one,CU,CU,"(1,0,0)",2.2204460492503131e-16,True,0,2.2204460492503131e-16,True,0,pr-same
