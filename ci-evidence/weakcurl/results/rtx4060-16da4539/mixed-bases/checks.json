@@ -1,0 +1,263 @@
+{
+  "pr": "https://github.com/mfem/mfem/pull/5702",
+  "baseline": "dfa8f4edb44553e1bbfab196b559d64292c1dac6",
+  "candidate": "16da4539e75be9a410fd6af4f717a375241ca3ce",
+  "assembly_reference_source": "5e5eecef43d3c3c9148ee834e6c63052b7f524a0",
+  "precision": "FP64",
+  "geometry": "8 Cartesian hexahedra; third-order Nedelec elements; D1D=4, Q1D=5",
+  "closed_bases": {
+    "GL": "GaussLobatto",
+    "CU": "ClosedUniform"
+  },
+  "open_basis": "GaussLegendre",
+  "trial_test_order": "Keys give trial first, test second.",
+  "input": "MT19937 seed 5702, restricted to the lexicographic element DOFs.",
+  "coefficient": 1,
+  "components_per_basis_pair": 1152,
+  "tolerance": 1e-11,
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "compute_capability": [
+      8,
+      9
+    ],
+    "cuda_driver_api": 12070
+  },
+  "native_driver": "566.26",
+  "cubin_artifact": {
+    "url": "https://github.com/yousizaitianqiong/mfem/actions/runs/47119062862/artifacts/15724664491",
+    "sha256": "60d0c2b23dd9506240e54d61a9a6154d0663b3bf4a828e194d631c4c3107eeea"
+  },
+  "kernels": {
+    "master": {
+      "symbol": "_ZN4mfem10CuKernel3DIZNS_8internal29SmemPAHcurlL2ApplyTranspose3DILi4ELi5EEEviiiiRKNS_5ArrayIdEES6_S6_RKNS_6VectorES9_RS7_EUliE_EEviT_",
+      "entry_sha256": "65f4594c62c1b61af2c70e254fc9ba8bed303bf26cc48921b61fc373de362122",
+      "parameter_layout": [
+        [
+          0,
+          4
+        ],
+        [
+          8,
+          176
+        ]
+      ],
+      "pointer_offsets": {
+        "op": 24,
+        "Bc": 64,
+        "Gc": 88,
+        "Bo": 112,
+        "X": 136,
+        "Y": 160
+      },
+      "attributes": {
+        "max_threads": 1024,
+        "static_shared_bytes": 3392,
+        "registers": 55,
+        "ptx_version": 80,
+        "binary_version": 80
+      },
+      "cubin_sha256": "ab654795cc97cd313e11bf8e6b87af950a52929c2e93f4996b4b5edfe4517317"
+    },
+    "matched": {
+      "symbol": "_ZN4mfem10CuKernel3DIZNS_8internal29SmemPAHcurlL2ApplyTranspose3DILi4ELi5ELb0EEEviiiiRKNS_5ArrayIdEES6_S6_S6_S6_RKNS_6VectorES9_RS7_EUliE_EEviT_",
+      "entry_sha256": "647b1eeaf47d1d3ebbfcd95e533d1b901fee33a6d4199fa24e1def4b75caccbc",
+      "parameter_layout": [
+        [
+          0,
+          4
+        ],
+        [
+          8,
+          224
+        ]
+      ],
+      "pointer_offsets": {
+        "op": 24,
+        "Bc": 64,
+        "Gct": 88,
+        "Bo": 112,
+        "X": 136,
+        "Y": 208
+      },
+      "attributes": {
+        "max_threads": 1024,
+        "static_shared_bytes": 3392,
+        "registers": 55,
+        "ptx_version": 80,
+        "binary_version": 80
+      },
+      "cubin_sha256": "6a342a54875cf0bd8a04bb516aabe3299eac2c26c910a79594e7e5c4f9b76a6a"
+    },
+    "mixed": {
+      "symbol": "_ZN4mfem10CuKernel3DIZNS_8internal29SmemPAHcurlL2ApplyTranspose3DILi4ELi5ELb1EEEviiiiRKNS_5ArrayIdEES6_S6_S6_S6_RKNS_6VectorES9_RS7_EUliE_EEviT_",
+      "entry_sha256": "e7ec088262f44c23c1b2fb83247af05f37cfb278994845d7ee164042cbc50aac",
+      "parameter_layout": [
+        [
+          0,
+          4
+        ],
+        [
+          8,
+          224
+        ]
+      ],
+      "pointer_offsets": {
+        "op": 24,
+        "Bc": 64,
+        "Gct": 88,
+        "Bo": 112,
+        "X": 136,
+        "Bct": 160,
+        "Bot": 184,
+        "Y": 208
+      },
+      "attributes": {
+        "max_threads": 1024,
+        "static_shared_bytes": 3232,
+        "registers": 56,
+        "ptx_version": 80,
+        "binary_version": 80
+      },
+      "cubin_sha256": "6a342a54875cf0bd8a04bb516aabe3299eac2c26c910a79594e7e5c4f9b76a6a"
+    }
+  },
+  "case_results": {
+    "GL_GL": {
+      "master": {
+        "max_abs_error": 2.220446049250313e-16,
+        "entries_above_1e-11": 0,
+        "componentwise_max_abs": [
+          1.6653345369377348e-16,
+          1.249000902703301e-16,
+          2.220446049250313e-16
+        ],
+        "values_sha256": "c5519c568f2b60f2dee0b4c11fd222e4be4c6823f011f1d23e9d2622840a762c"
+      },
+      "candidate": {
+        "max_abs_error": 2.220446049250313e-16,
+        "entries_above_1e-11": 0,
+        "componentwise_max_abs": [
+          1.6653345369377348e-16,
+          1.249000902703301e-16,
+          2.220446049250313e-16
+        ],
+        "values_sha256": "c5519c568f2b60f2dee0b4c11fd222e4be4c6823f011f1d23e9d2622840a762c"
+      },
+      "quadrature": {
+        "max_abs_error": 2.0816681711721685e-16,
+        "entries_above_1e-11": 0,
+        "componentwise_max_abs": [
+          2.0816681711721685e-16,
+          1.942890293094024e-16,
+          1.6653345369377348e-16
+        ],
+        "values_sha256": "862c71d68b036d8866c3919520728f2634fd9a59878f8856affed527a1fab4aa"
+      }
+    },
+    "GL_CU": {
+      "master": {
+        "max_abs_error": 0.0769890698794034,
+        "entries_above_1e-11": 1152,
+        "componentwise_max_abs": [
+          0.051784388581776974,
+          0.039861290573570934,
+          0.0769890698794034
+        ],
+        "values_sha256": "32523d6a5b8a4c323ee9e416a663f169d6fdaafc4118ca331485fd8f86095538"
+      },
+      "candidate": {
+        "max_abs_error": 4.440892098500626e-16,
+        "entries_above_1e-11": 0,
+        "componentwise_max_abs": [
+          3.885780586188048e-16,
+          3.191891195797325e-16,
+          4.440892098500626e-16
+        ],
+        "values_sha256": "24dedbaf731fdf8ee2f33b6702a6c62e20941c57013586e54b20791ad5bf45a5"
+      },
+      "quadrature": {
+        "max_abs_error": 5.551115123125783e-16,
+        "entries_above_1e-11": 0,
+        "componentwise_max_abs": [
+          4.0245584642661925e-16,
+          3.191891195797325e-16,
+          5.551115123125783e-16
+        ],
+        "values_sha256": "c5acf284d0f52969914dc806eba756d364bbcda0877aa2a44b0cb745cfee1f17"
+      }
+    },
+    "CU_GL": {
+      "master": {
+        "max_abs_error": 0.06621718419578632,
+        "entries_above_1e-11": 1152,
+        "componentwise_max_abs": [
+          0.04773763657808383,
+          0.03791221447119736,
+          0.06621718419578632
+        ],
+        "values_sha256": "c5519c568f2b60f2dee0b4c11fd222e4be4c6823f011f1d23e9d2622840a762c"
+      },
+      "candidate": {
+        "max_abs_error": 3.191891195797325e-16,
+        "entries_above_1e-11": 0,
+        "componentwise_max_abs": [
+          3.191891195797325e-16,
+          2.671474153004283e-16,
+          2.42861286636753e-16
+        ],
+        "values_sha256": "ab6d2106a9825f5a0d0a7c40f3f2d5a236a96a04c33d2054fd7ff58ad2155995"
+      },
+      "quadrature": {
+        "max_abs_error": 3.3306690738754696e-16,
+        "entries_above_1e-11": 0,
+        "componentwise_max_abs": [
+          3.3306690738754696e-16,
+          3.2612801348363973e-16,
+          2.706168622523819e-16
+        ],
+        "values_sha256": "343a5bb6532f05f23c242beb20eb1b274d3f1844f7a0a63e0ae8162ebb0fc67b"
+      }
+    },
+    "CU_CU": {
+      "master": {
+        "max_abs_error": 4.440892098500626e-16,
+        "entries_above_1e-11": 0,
+        "componentwise_max_abs": [
+          4.440892098500626e-16,
+          3.885780586188048e-16,
+          3.191891195797325e-16
+        ],
+        "values_sha256": "32523d6a5b8a4c323ee9e416a663f169d6fdaafc4118ca331485fd8f86095538"
+      },
+      "candidate": {
+        "max_abs_error": 4.440892098500626e-16,
+        "entries_above_1e-11": 0,
+        "componentwise_max_abs": [
+          4.440892098500626e-16,
+          3.885780586188048e-16,
+          3.191891195797325e-16
+        ],
+        "values_sha256": "32523d6a5b8a4c323ee9e416a663f169d6fdaafc4118ca331485fd8f86095538"
+      },
+      "quadrature": {
+        "max_abs_error": 4.440892098500626e-16,
+        "entries_above_1e-11": 0,
+        "componentwise_max_abs": [
+          4.440892098500626e-16,
+          3.937822290467352e-16,
+          3.7470027081099033e-16
+        ],
+        "values_sha256": "02647b61d289c91b768f1dd43c48d8c6dde3bc90920b32a893926468d2cdbc33"
+      }
+    }
+  },
+  "independent_processes": 2,
+  "identical_repeated_arrays": 16,
+  "fixture_sha256": {
+    "x": "63c51a132f8410824fd0c76a085cdb93cd5891b21cfaa4bf6ff7b4ac667b36f5",
+    "element_matrix": "9e334290fc2e065d702a76183d4bfcf4331dc625d398e80a4c989acc3378ab67",
+    "original_manifest": "5003f1a38368cef206e1499557bbb8e16966b7e58d955fe0558243e702b02898"
+  },
+  "archive_sha256": "c3d5dd46e654cff98bbad9d09a99ca6af4994238937de139847cca886bb108c7"
+}
